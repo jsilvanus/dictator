@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -49,6 +50,26 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextStyle
+import com.dictator.core.actor.PipSymbolShape
+import com.dictator.core.actor.RedPillState
+import com.dictator.core.actor.RedPillTextMode
+import com.dictator.core.actor.RedPillTurn
 import com.dictator.core.actor.ActorPillConfig
 import com.dictator.core.actor.ActorPillStatus
 import com.dictator.core.actor.ActorRole
@@ -82,6 +103,10 @@ fun FloatingActorPill(
     onSingleClick: () -> Unit,
     onDoubleClick: () -> Unit,
     modifier: Modifier = Modifier,
+    redPillState: RedPillState? = null,
+    onThoughtDismiss: (() -> Unit)? = null,
+    onQuestionSubmit: ((String) -> Unit)? = null,
+    onConversationSubmit: ((String) -> Unit)? = null,
     onDragCursor: ((dragDelta: Offset) -> Unit)? = null,
     onPauseStaging: (() -> Unit)? = null,
     onResumeStaging: (() -> Unit)? = null,
@@ -129,12 +154,13 @@ fun FloatingActorPill(
         isDragging = isDragging
     )
 
-    val activeGlyph = when (status) {
-        is ActorPillStatus.CadenceStaging -> status.glyph
-        is ActorPillStatus.WorkingOnTarget -> status.glyph
-        is ActorPillStatus.CommitFlash -> GlyphType.CHECK
-        is ActorPillStatus.Disambiguation -> GlyphType.QUESTION
-        is ActorPillStatus.HoldingSelection -> GlyphType.SELECTION
+    val activeGlyph = when {
+        redPillState?.textMode == RedPillTextMode.QUESTION_BUBBLE -> GlyphType.QUESTION
+        status is ActorPillStatus.CadenceStaging -> status.glyph
+        status is ActorPillStatus.WorkingOnTarget -> status.glyph
+        status is ActorPillStatus.CommitFlash -> GlyphType.CHECK
+        status is ActorPillStatus.Disambiguation -> GlyphType.QUESTION
+        status is ActorPillStatus.HoldingSelection -> GlyphType.SELECTION
         else -> config.defaultGlyph
     }
 
@@ -213,6 +239,31 @@ fun FloatingActorPill(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.scale(dragScale)
         ) {
+            // Mode a) Thought bubble (dashed outline), Mode b) Question bubble, or Mode c) Conversation History
+            if (redPillState != null) {
+                when (redPillState.textMode) {
+                    RedPillTextMode.THOUGHT_BUBBLE -> {
+                        RedPillThoughtBubble(
+                            text = redPillState.thoughtText,
+                            onDismiss = onThoughtDismiss
+                        )
+                    }
+                    RedPillTextMode.QUESTION_BUBBLE -> {
+                        RedPillQuestionBubble(
+                            prompt = redPillState.questionPrompt,
+                            onSubmit = { onQuestionSubmit?.invoke(it) }
+                        )
+                    }
+                    RedPillTextMode.CONVERSATION_HISTORY -> {
+                        RedPillConversationHistoryPanel(
+                            history = redPillState.conversationHistory,
+                            onSubmit = { onConversationSubmit?.invoke(it) }
+                        )
+                    }
+                    RedPillTextMode.NONE -> Unit
+                }
+            }
+
             ActorPillCapsule(
                 tokens = tokens,
                 isPulsing = isPulsing,
@@ -249,11 +300,15 @@ fun FloatingActorPill(
                     )
                 }
 
-                // Small Inset Indicator Pip
+                // Small Inset Indicator Pip (Symbol-Information UI states)
                 Spacer(modifier = Modifier.width(3.5.dp))
+                val pipColor = if (redPillState != null) Color(redPillState.pipState.colorArgb) else tokens.pipColor
+                val pipShape = redPillState?.pipState?.shape ?: PipSymbolShape.CIRCLE
+                val pipPulsing = redPillState?.pipState?.isPulsing ?: (isPulsing && !tokens.isEmber)
                 ActorPillPip(
-                    color = tokens.pipColor,
-                    isPulsing = isPulsing && !tokens.isEmber
+                    color = pipColor,
+                    isPulsing = pipPulsing,
+                    shape = pipShape
                 )
 
                 // Status text / badge information (holding selection, staging, working)
@@ -351,10 +406,16 @@ fun FloatingActorPill(
  * Small inset indicator pip inside the pill capsule.
  * Gives the pill distinct AI character and pulses gently during ambient waiting.
  */
+/**
+ * Small inset indicator pip inside the pill capsule.
+ * Gives the pill distinct AI character, morphs color & shape to signal
+ * informational status (idle, listening, thinking, question, done).
+ */
 @Composable
 fun ActorPillPip(
     color: Color,
     isPulsing: Boolean,
+    shape: PipSymbolShape = PipSymbolShape.CIRCLE,
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "PipPulse")
@@ -373,11 +434,332 @@ fun ActorPillPip(
     }
 
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(3.5.dp)
+            .size(when (shape) {
+                PipSymbolShape.CIRCLE -> 3.5.dp
+                PipSymbolShape.DIAMOND -> 4.5.dp
+                else -> 8.dp
+            })
             .alpha(pipAlpha)
-            .background(color = color, shape = CircleShape)
-    )
+    ) {
+        when (shape) {
+            PipSymbolShape.CIRCLE -> {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(color = color, shape = CircleShape)
+                )
+            }
+            PipSymbolShape.DIAMOND -> {
+                Box(
+                    modifier = Modifier
+                        .size(3.5.dp)
+                        .rotate(45f)
+                        .background(color = color, shape = RoundedCornerShape(0.5.dp))
+                )
+            }
+            PipSymbolShape.STAR -> {
+                Text(
+                    text = "✦",
+                    fontSize = 7.sp,
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 7.sp
+                )
+            }
+            PipSymbolShape.QUESTION -> {
+                Text(
+                    text = "?",
+                    fontSize = 7.sp,
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 7.sp
+                )
+            }
+            PipSymbolShape.CHECK -> {
+                Text(
+                    text = "✓",
+                    fontSize = 7.sp,
+                    color = color,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 7.sp
+                )
+            }
+            PipSymbolShape.MIC -> {
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = "Mic",
+                    tint = color,
+                    modifier = Modifier.size(7.dp)
+                )
+            }
+            PipSymbolShape.CLOCK -> {
+                Icon(
+                    imageVector = Icons.Default.Schedule,
+                    contentDescription = "Clock",
+                    tint = color,
+                    modifier = Modifier.size(7.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Mode a: Beige-ish thought bubble with dashed outline anchored to the Red Pill.
+ */
+@Composable
+fun RedPillThoughtBubble(
+    text: String,
+    onDismiss: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.padding(bottom = 6.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFFFBF8F2),
+            modifier = Modifier
+                .shadow(elevation = 3.dp, shape = RoundedCornerShape(14.dp))
+                .drawBehind {
+                    val stroke = Stroke(
+                        width = 1.25.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), 0f)
+                    )
+                    drawRoundRect(
+                        color = Color(0xFFCBBFAF),
+                        size = size,
+                        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                        style = stroke
+                    )
+                }
+                .padding(horizontal = 12.dp, vertical = 7.dp)
+                .clickable { onDismiss?.invoke() }
+        ) {
+            Text(
+                text = text,
+                color = Color(0xFF3E3832),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Normal,
+                lineHeight = 15.sp
+            )
+        }
+
+        // Thought trail pips
+        Spacer(modifier = Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .background(Color(0xFFFBF8F2), shape = CircleShape)
+                .border(0.75.dp, Color(0xFFCBBFAF), shape = CircleShape)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .size(3.dp)
+                .background(Color(0xFFFBF8F2), shape = CircleShape)
+                .border(0.75.dp, Color(0xFFCBBFAF), shape = CircleShape)
+        )
+    }
+}
+
+/**
+ * Mode b: Beige-ish question bubble with question text, interactive input box, and submit action.
+ */
+@Composable
+fun RedPillQuestionBubble(
+    prompt: String,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var responseInput by remember { mutableStateOf("") }
+    var isInputRevealed by remember { mutableStateOf(false) }
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.padding(bottom = 6.dp)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFFFBF8F2),
+            modifier = Modifier
+                .shadow(elevation = 4.dp, shape = RoundedCornerShape(14.dp))
+                .border(
+                    width = 1.dp,
+                    color = Color(0xFFE0C9A6),
+                    shape = RoundedCornerShape(14.dp)
+                )
+                .padding(10.dp)
+        ) {
+            Column(modifier = Modifier.widthIn(min = 160.dp, max = 240.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { isInputRevealed = !isInputRevealed }
+                ) {
+                    Text(
+                        text = "?",
+                        color = Color(0xFFB45309),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = prompt,
+                        color = Color(0xFF292524),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 15.sp
+                    )
+                }
+
+                if (isInputRevealed) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        BasicTextField(
+                            value = responseInput,
+                            onValueChange = { responseInput = it },
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(Color.White, shape = RoundedCornerShape(6.dp))
+                                .border(0.5.dp, Color(0xFFD6C8B4), shape = RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            textStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF1C1917))
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFEF4444))
+                                .clickable {
+                                    if (responseInput.isNotBlank()) {
+                                        onSubmit(responseInput)
+                                        responseInput = ""
+                                    }
+                                }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text("Vastaa", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Pointer trail beak
+        Spacer(modifier = Modifier.height(2.dp))
+        Box(
+            modifier = Modifier
+                .size(5.dp)
+                .background(Color(0xFFFBF8F2), shape = CircleShape)
+                .border(0.75.dp, Color(0xFFE0C9A6), shape = CircleShape)
+        )
+    }
+}
+
+/**
+ * Mode c: Full blown multi-turn conversation history HUD and entry box.
+ */
+@Composable
+fun RedPillConversationHistoryPanel(
+    history: List<RedPillTurn>,
+    onSubmit: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var promptInput by remember { mutableStateOf("") }
+
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFFFBF8F2),
+        modifier = modifier
+            .padding(bottom = 6.dp)
+            .shadow(elevation = 6.dp, shape = RoundedCornerShape(16.dp))
+            .border(width = 1.dp, color = Color(0xFFE0C9A6), shape = RoundedCornerShape(16.dp))
+            .widthIn(min = 240.dp, max = 320.dp)
+            .padding(10.dp)
+    ) {
+        Column {
+            Text(
+                text = "💬 Keskusteluhistoria",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1C1917)
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
+            ) {
+                for (turn in history.takeLast(5)) {
+                    val isUser = turn.isFromUser
+                    Column(
+                        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isUser) Color(0xFFEF4444) else Color.White,
+                            modifier = Modifier
+                                .border(
+                                    width = 0.5.dp,
+                                    color = if (isUser) Color.Transparent else Color(0xFFE5E5E5),
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = turn.text,
+                                fontSize = 10.sp,
+                                color = if (isUser) Color.White else Color(0xFF1C1917)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                BasicTextField(
+                    value = promptInput,
+                    onValueChange = { promptInput = it },
+                    modifier = Modifier
+                        .weight(1f)
+                        .background(Color.White, shape = RoundedCornerShape(6.dp))
+                        .border(0.5.dp, Color(0xFFD6C8B4), shape = RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    textStyle = TextStyle(fontSize = 11.sp, color = Color(0xFF1C1917))
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFEF4444))
+                        .clickable {
+                            if (promptInput.isNotBlank()) {
+                                onSubmit(promptInput)
+                                promptInput = ""
+                            }
+                        }
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text("Lähetä", fontSize = 10.sp, color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
 }
 
 // -----------------------------------------------------------------------------

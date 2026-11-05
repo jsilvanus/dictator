@@ -11,6 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -130,7 +134,7 @@ data class PillVisualTokens(
 
                 return PillVisualTokens(
                     isEmber = true,
-                    surfaceBrush = Brush.verticalGradient(listOf(topColor, bottomColor)),
+                    surfaceBrush = Brush.verticalGradient(listOf(topColor, EmberCoral, bottomColor)),
                     borderStroke = border,
                     contentColor = Color(0xFFFFF7F5),
                     actorAccentColor = EmberCoral,
@@ -198,9 +202,28 @@ fun ActorPillCapsule(
     isPulsing: Boolean = false,
     isCommitFlash: Boolean = false,
     isDisambiguation: Boolean = false,
+    isHovering: Boolean = tokens.isEmber,
     content: @Composable () -> Unit
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "PillAmbientTransition")
+
+    // Hover float oscillation: gives the Red Pill a distinct floating / hovering presence
+    val hoverOffsetDp by if (isHovering) {
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = -3.5f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hoverFloat"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+
+    // Dynamic elevation that rises as the pill hovers
+    val dynamicElevation = tokens.elevation + (-hoverOffsetDp * 0.75f).dp
 
     // Slow, subtle ambient breathing halo during WaitingAmbient
     val haloAlpha by if (isPulsing) {
@@ -249,51 +272,74 @@ fun ActorPillCapsule(
     // Momentary crisp snap feedback for CommitFlash
     val flashScale = if (isCommitFlash) 1.06f else 1.0f
 
-    Box(
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
-            .rotate(wobbleRotation)
-            .scale(flashScale),
-        contentAlignment = Alignment.Center
     ) {
-        // Soft ambient halo behind Ember cursor actor when waiting
-        if (isPulsing && tokens.isEmber) {
+        Box(
+            modifier = Modifier
+                .offset(y = hoverOffsetDp.dp)
+                .rotate(wobbleRotation)
+                .scale(flashScale),
+            contentAlignment = Alignment.Center
+        ) {
+            // Soft ambient halo behind Ember cursor actor when waiting
+            if (isPulsing && tokens.isEmber) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .scale(haloScale)
+                        .alpha(haloAlpha)
+                        .background(
+                            color = tokens.haloColor,
+                            shape = CircleShape
+                        )
+                )
+            }
+
+            // Visible capsule surface
             Box(
                 modifier = Modifier
-                    .matchParentSize()
-                    .scale(haloScale)
-                    .alpha(haloAlpha)
+                    .shadow(
+                        elevation = dynamicElevation,
+                        shape = CircleShape,
+                        ambientColor = tokens.shadowAmbientColor,
+                        spotColor = tokens.shadowSpotColor
+                    )
                     .background(
-                        color = tokens.haloColor,
+                        brush = tokens.surfaceBrush,
+                        shape = CircleShape
+                    )
+                    .border(
+                        border = tokens.borderStroke,
+                        shape = CircleShape
+                    )
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    content()
+                }
+            }
+        }
+
+        // Cast shadow on the ground that dynamically contracts as the pill hovers up
+        if (isHovering) {
+            val shadowWidth = 18.dp - (-hoverOffsetDp * 1.5f).dp
+            val shadowAlpha = 0.35f - (-hoverOffsetDp * 0.05f)
+            Box(
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .height(2.5.dp)
+                    .width(shadowWidth)
+                    .alpha(shadowAlpha)
+                    .background(
+                        color = tokens.shadowAmbientColor,
                         shape = CircleShape
                     )
             )
-        }
-
-        // Visible capsule surface
-        Box(
-            modifier = Modifier
-                .shadow(
-                    elevation = tokens.elevation,
-                    shape = CircleShape,
-                    ambientColor = tokens.shadowAmbientColor,
-                    spotColor = tokens.shadowSpotColor
-                )
-                .background(
-                    brush = tokens.surfaceBrush,
-                    shape = CircleShape
-                )
-                .border(
-                    border = tokens.borderStroke,
-                    shape = CircleShape
-                )
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                content()
-            }
         }
     }
 }

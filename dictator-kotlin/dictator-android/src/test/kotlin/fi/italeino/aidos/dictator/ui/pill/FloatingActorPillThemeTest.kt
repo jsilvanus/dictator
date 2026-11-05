@@ -3,6 +3,11 @@ package fi.italeino.aidos.dictator.ui.pill
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
+import com.dictator.core.actor.PipSymbolShape
+import com.dictator.core.actor.RedPillPipState
+import com.dictator.core.actor.RedPillState
+import com.dictator.core.actor.RedPillTextMode
+import com.dictator.core.actor.RedPillTurn
 import com.dictator.core.actor.ActorPillConfig
 import com.dictator.core.actor.ActorPillStatus
 import com.dictator.core.actor.ActorRole
@@ -159,5 +164,68 @@ class FloatingActorPillThemeTest {
 
         assertEquals(Color(customPurpleArgb), tokens.actorAccentColor)
         assertEquals(Color(customPurpleArgb), tokens.pipColor)
+    }
+
+    @Test
+    fun `pip symbol states configure distinct colors and shapes`() {
+        val idle = RedPillPipState.idle()
+        assertEquals(RedPillPipState.COLOR_IDLE_ROSE, idle.colorArgb)
+        assertEquals(PipSymbolShape.CIRCLE, idle.shape)
+        assertTrue(idle.isPulsing)
+
+        val listening = RedPillPipState.listening()
+        assertEquals(RedPillPipState.COLOR_LISTENING_RED, listening.colorArgb)
+        assertEquals(PipSymbolShape.MIC, listening.shape)
+        assertTrue(listening.isPulsing)
+
+        val thinking = RedPillPipState.thinking()
+        assertEquals(RedPillPipState.COLOR_THINKING_VIOLET, thinking.colorArgb)
+        assertEquals(PipSymbolShape.STAR, thinking.shape)
+        assertTrue(thinking.isPulsing)
+
+        val question = RedPillPipState.question()
+        assertEquals(RedPillPipState.COLOR_QUESTION_GOLD, question.colorArgb)
+        assertEquals(PipSymbolShape.QUESTION, question.shape)
+        assertFalse(question.isPulsing)
+
+        val done = RedPillPipState.done()
+        assertEquals(RedPillPipState.COLOR_DONE_EMERALD, done.colorArgb)
+        assertEquals(PipSymbolShape.CHECK, done.shape)
+        assertFalse(done.isPulsing)
+    }
+
+    @Test
+    fun `red pill text modes support thought, question, and conversation history`() {
+        val thoughtState = RedPillState(
+            textMode = RedPillTextMode.THOUGHT_BUBBLE,
+            thoughtText = "Analyzing draft...",
+            pipState = RedPillPipState.thinking()
+        )
+        assertEquals(RedPillTextMode.THOUGHT_BUBBLE, thoughtState.textMode)
+        assertEquals("Analyzing draft...", thoughtState.thoughtText)
+        assertEquals(PipSymbolShape.STAR, thoughtState.pipState.shape)
+
+        val questionState = RedPillState(
+            textMode = RedPillTextMode.QUESTION_BUBBLE,
+            questionPrompt = "Should I rewrite chapter 2?",
+            pipState = RedPillPipState.question()
+        )
+        assertEquals(RedPillTextMode.QUESTION_BUBBLE, questionState.textMode)
+        assertEquals("Should I rewrite chapter 2?", questionState.questionPrompt)
+        assertEquals(PipSymbolShape.QUESTION, questionState.pipState.shape)
+
+        val turn = RedPillTurn(
+            id = "t1",
+            sender = "User",
+            text = "Hello orchestrator",
+            timestampMs = 1000L,
+            isFromUser = true
+        )
+        val historyState = RedPillState(
+            textMode = RedPillTextMode.CONVERSATION_HISTORY,
+            conversationHistory = listOf(turn)
+        )
+        assertEquals(1, historyState.conversationHistory.size)
+        assertEquals("Hello orchestrator", historyState.conversationHistory.first().text)
     }
 }

@@ -216,3 +216,111 @@ data class TranscriptEntry(
     val confidence: Float,
     val isFinal: Boolean
 )
+
+
+/**
+ * Display modes for textual presentation anchored to an Actor Pill (Red Pill).
+ */
+@Serializable
+enum class RedPillTextMode {
+    /** No bubble displayed; compact resting pill. */
+    NONE,
+
+    /** Mode a: Warm beige-ish thought bubble with dashed outline showing ambient thought / basic message. */
+    THOUGHT_BUBBLE,
+
+    /** Mode b: Warm beige-ish question bubble where the pill turns into question symbol ('?'), with interactive input box. */
+    QUESTION_BUBBLE,
+
+    /** Mode c: Full blown conversation history drawer and entry box. */
+    CONVERSATION_HISTORY
+}
+
+/**
+ * Geometric shape for the indicator dot (pip) in the Actor Pill.
+ */
+@Serializable
+enum class PipSymbolShape {
+    CIRCLE,
+    DIAMOND,
+    STAR,
+    QUESTION,
+    CHECK,
+    MIC,
+    CLOCK
+}
+
+/**
+ * Visual and operational state of the Red Pill's indicator pip.
+ */
+@Serializable
+data class RedPillPipState(
+    val colorArgb: Long = 0xFFEF4444L,
+    val shape: PipSymbolShape = PipSymbolShape.CIRCLE,
+    val isPulsing: Boolean = false
+) {
+    companion object {
+        const val COLOR_IDLE_AMBER = 0xFFF59E0BL
+        const val COLOR_IDLE_ROSE = 0xFFFF8A80L
+        const val COLOR_LISTENING_RED = 0xFFEF4444L
+        const val COLOR_THINKING_VIOLET = 0xFFA855F7L
+        const val COLOR_QUESTION_GOLD = 0xFFFBBF24L
+        const val COLOR_DONE_EMERALD = 0xFF10B981L
+
+        fun idle() = RedPillPipState(
+            colorArgb = COLOR_IDLE_ROSE,
+            shape = PipSymbolShape.CIRCLE,
+            isPulsing = true
+        )
+
+        fun listening() = RedPillPipState(
+            colorArgb = COLOR_LISTENING_RED,
+            shape = PipSymbolShape.MIC,
+            isPulsing = true
+        )
+
+        fun thinking() = RedPillPipState(
+            colorArgb = COLOR_THINKING_VIOLET,
+            shape = PipSymbolShape.STAR,
+            isPulsing = true
+        )
+
+        fun question() = RedPillPipState(
+            colorArgb = COLOR_QUESTION_GOLD,
+            shape = PipSymbolShape.QUESTION,
+            isPulsing = false
+        )
+
+        fun done() = RedPillPipState(
+            colorArgb = COLOR_DONE_EMERALD,
+            shape = PipSymbolShape.CHECK,
+            isPulsing = false
+        )
+    }
+}
+
+/**
+ * A recorded conversation turn for the Red Pill's multi-turn history (Mode c).
+ */
+@Serializable
+data class RedPillTurn(
+    val id: String,
+    val sender: String,
+    val text: String,
+    val timestampMs: Long,
+    val isFromUser: Boolean,
+    val executedTools: List<String> = emptyList()
+)
+
+/**
+ * Complete UI state for the enhanced Red Pill.
+ */
+@Serializable
+data class RedPillState(
+    val textMode: RedPillTextMode = RedPillTextMode.NONE,
+    val thoughtText: String = "",
+    val questionPrompt: String = "",
+    val pipState: RedPillPipState = RedPillPipState.idle(),
+    val conversationHistory: List<RedPillTurn> = emptyList(),
+    val isHovering: Boolean = true
+)
