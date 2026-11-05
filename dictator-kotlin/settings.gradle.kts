@@ -10,10 +10,12 @@ pluginManagement {
         // Aidos, since a 2.4.10 AAR cannot be read by a 1.9.25 compiler.
         id("com.android.application") version "8.5.2"
         id("org.jetbrains.kotlin.android") version "2.4.10"
+        id("org.jetbrains.kotlin.jvm") version "2.4.10"
         id("org.jetbrains.kotlin.multiplatform") version "2.4.10"
         id("org.jetbrains.kotlin.plugin.serialization") version "2.4.10"
         // Kotlin 2.x moves Compose off composeOptions onto its own plugin.
         id("org.jetbrains.kotlin.plugin.compose") version "2.4.10"
+        id("org.jetbrains.compose") version "1.7.3"
         // Was declared as `kotlin-parcelize`, an alias with no marker artifact to
         // resolve — that alone made every Gradle invocation fail, core module
         // included. The resolvable id is the fully qualified one.
@@ -57,4 +59,4 @@ rootProject.name = "dictator"
 
 include(":dictator-core")
 include(":dictator-android")
-
+include(":dictator-desktop")
