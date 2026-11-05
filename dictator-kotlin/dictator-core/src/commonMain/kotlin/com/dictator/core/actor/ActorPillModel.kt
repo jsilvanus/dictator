@@ -73,6 +73,22 @@ data class SpatialPoint(
 )
 
 /**
+ * 2D bounding rectangle in document canvas coordinates.
+ */
+@Serializable
+data class SpatialRect(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float
+) {
+    val width: Float get() = kotlin.math.max(0f, right - left)
+    val height: Float get() = kotlin.math.max(0f, bottom - top)
+    val centerX: Float get() = left + width / 2f
+    val centerY: Float get() = top + height / 2f
+}
+
+/**
  * Configuration and customization properties for an Actor Pill.
  * All pills are renameable and color-changeable.
  */
@@ -138,6 +154,14 @@ sealed interface ActorPillStatus {
         val from: SpatialPoint,
         val to: SpatialPoint,
         val progress: Float = 0f
+    ) : ActorPillStatus
+
+    /** Autonomous transit: High-speed snap relocation across document coordinates ("fast go, fast stop"). */
+    data class AutonomousTransit(
+        val from: SpatialPoint,
+        val to: SpatialPoint,
+        val progress: Float = 0f,
+        val motionStretch: Float = 1.0f
     ) : ActorPillStatus
 
     /** Active and working: Processing, streaming tokens, or running pipeline. */
@@ -323,4 +347,47 @@ data class RedPillState(
     val pipState: RedPillPipState = RedPillPipState.idle(),
     val conversationHistory: List<RedPillTurn> = emptyList(),
     val isHovering: Boolean = true
+)
+
+/**
+ * 3 distinct animation styles for how the Orchestrator (Red Pill) projects a new pill into existence.
+ */
+@Serializable
+enum class PillProjectionStyle {
+    /** Radiant laser conduit connecting source to target with photon pulse & collapse. */
+    BEAM_TELEPORT,
+
+    /** Elastic budding from orchestrator body, slingshot ejection, and damped bounce. */
+    MITOSIS_EJECT,
+
+    /** Quantum holographic wireframe reticle and scan-line sweeps assembling the pill. */
+    HOLOGRAPHIC_MATERIALIZE
+}
+
+/**
+ * Active pill projection/spawning event emitted by the orchestrator.
+ */
+@Serializable
+data class PillProjectionEvent(
+    val id: String,
+    val sourcePoint: SpatialPoint,
+    val targetPoint: SpatialPoint,
+    val targetPillConfig: ActorPillConfig,
+    val style: PillProjectionStyle,
+    val durationMs: Long = 650L,
+    val progress: Float = 0f
+)
+
+/**
+ * Volumetric projection cone emitted by an actor pill (e.g. orange-ish cone) to highlight
+ * a target object (word, phrase, or paraphrase) in the document.
+ */
+@Serializable
+data class PillTargetCone(
+    val pillPosition: SpatialPoint,
+    val targetBounds: TextRangeBounds,
+    val targetRect: SpatialRect,
+    val colorArgb: Long = 0xFFF97316L, // Warm orange-ish cone default
+    val targetLabel: String? = null,
+    val isPulsing: Boolean = true
 )

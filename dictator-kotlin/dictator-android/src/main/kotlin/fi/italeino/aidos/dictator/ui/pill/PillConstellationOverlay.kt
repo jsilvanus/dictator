@@ -1,6 +1,8 @@
 package fi.italeino.aidos.dictator.ui.pill
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -10,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -19,12 +23,15 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.dictator.core.actor.ActorPillStatus
 import com.dictator.core.actor.PillConstellationManager
+import kotlin.math.roundToInt
 
 /**
  * Organism TCR component: Hosts the multi-pill constellation overlay (Option B).
  *
  * Coordinates:
- * - Red Pill (Voice Orchestrator) at cursor coordinates with Drag-to-Move Cursor
+ * - Red Pill (Voice Orchestrator) with Drag-to-Move and Autonomous Fast-Go/Fast-Stop Transit
+ * - Worker Pill Creation Projections (Beam Teleport, Mitosis Eject, Holographic Materialize)
+ * - Volumetric Target Projection Cone (Orange-ish beam highlighting words/paraphrases)
  * - Blue Pill (Deterministic Editor) with Spring & Freeze drag-to-pause and tear-to-abort
  * - Green Pill (AI Generator) with token streaming & drag intervention
  * - 1-click Happenings HUD floating card
@@ -46,14 +53,59 @@ fun PillConstellationOverlay(
 
     val aiConfig by manager.aiConfig.collectAsState()
     val aiStatus by manager.aiStatus.collectAsState()
+    val customPills by manager.customPills.collectAsState()
+
+    val activeProjection by manager.activeProjection.collectAsState()
+    val activeTargetCone by manager.activeTargetCone.collectAsState()
 
     val isHudVisible by manager.isHappeningsHudVisible.collectAsState()
     val isTranscriptOpen by manager.isTranscriptDrawerOpen.collectAsState()
     val happenings by manager.happenings.collectAsState()
     val transcript by manager.transcript.collectAsState()
 
+    // Autonomous fast-go, fast-stop relocation animation
+    val transitProgress = remember(orchestratorStatus) { Animatable(0f) }
+    LaunchedEffect(orchestratorStatus) {
+        if (orchestratorStatus is ActorPillStatus.AutonomousTransit) {
+            transitProgress.snapTo(0f)
+            transitProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 320, easing = FastGoFastStopEasing)
+            )
+        }
+    }
+
+    val effectiveRedPillX = when (val s = orchestratorStatus) {
+        is ActorPillStatus.AutonomousTransit -> {
+            val cur = s.from.x + (s.to.x - s.from.x) * transitProgress.value
+            cur.roundToInt().coerceAtLeast(16)
+        }
+        else -> cursorX.coerceAtLeast(16)
+    }
+
+    val effectiveRedPillY = when (val s = orchestratorStatus) {
+        is ActorPillStatus.AutonomousTransit -> {
+            val cur = s.from.y + (s.to.y - s.from.y) * transitProgress.value
+            (cur - 48).roundToInt().coerceAtLeast(16)
+        }
+        else -> (cursorY - 48).coerceAtLeast(16)
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
-        // 1. Red Pill: Anchored above cursor coordinates like a superscript symbol
+        // 0a. Target Object Volumetric Projection Cone (Orange-ish cone highlighting word/phrase)
+        activeTargetCone?.let { cone ->
+            TargetObjectProjectionCone(cone = cone)
+        }
+
+        // 0b. Orchestrator Pill Creation Projections (Beam Teleport, Mitosis, Hologram)
+        activeProjection?.let { projEvent ->
+            PillProjectionOverlay(
+                event = projEvent,
+                onAnimationComplete = { manager.completeProjection(it) }
+            )
+        }
+
+        // 1. Red Pill: Anchored above cursor / autonomous coordinates
         FloatingActorPill(
             config = orchestratorConfig,
             status = orchestratorStatus,
@@ -61,7 +113,7 @@ fun PillConstellationOverlay(
             onDoubleClick = { manager.onPillDoubleClick(orchestratorConfig.id) },
             onDragCursor = onDragCursor,
             modifier = Modifier.offset {
-                IntOffset(x = cursorX.coerceAtLeast(16), y = (cursorY - 48).coerceAtLeast(16))
+                IntOffset(x = effectiveRedPillX, y = effectiveRedPillY)
             }
         )
 
@@ -97,7 +149,20 @@ fun PillConstellationOverlay(
             )
         }
 
-        // 4. Happenings HUD (Single-click floating popover)
+        // 4. Custom Projected Pills (e.g. dynamically spawned worker pills)
+        for ((_, customConfig) in customPills) {
+            FloatingActorPill(
+                config = customConfig,
+                status = ActorPillStatus.WaitingAmbient,
+                onSingleClick = { manager.onPillSingleClick(customConfig.id) },
+                onDoubleClick = { manager.onPillDoubleClick(customConfig.id) },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 24.dp)
+            )
+        }
+
+        // 5. Happenings HUD (Single-click floating popover)
         AnimatedVisibility(
             visible = isHudVisible,
             enter = fadeIn(),
@@ -112,7 +177,7 @@ fun PillConstellationOverlay(
             )
         }
 
-        // 5. Transcript Drawer (Double-click docked panel / split drawer)
+        // 6. Transcript Drawer (Double-click docked panel / split drawer)
         AnimatedVisibility(
             visible = isTranscriptOpen,
             enter = slideInHorizontally(initialOffsetX = { it }),

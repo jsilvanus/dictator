@@ -62,6 +62,16 @@ class PillConstellationManager(
     private val _transcript = MutableStateFlow<List<TranscriptEntry>>(emptyList())
     val transcript: StateFlow<List<TranscriptEntry>> = _transcript.asStateFlow()
 
+    // Active Projection & Target Cone
+    private val _activeProjection = MutableStateFlow<PillProjectionEvent?>(null)
+    val activeProjection: StateFlow<PillProjectionEvent?> = _activeProjection.asStateFlow()
+
+    private val _activeTargetCone = MutableStateFlow<PillTargetCone?>(null)
+    val activeTargetCone: StateFlow<PillTargetCone?> = _activeTargetCone.asStateFlow()
+
+    private val _orchestratorPosition = MutableStateFlow(SpatialPoint(120f, 120f))
+    val orchestratorPosition: StateFlow<SpatialPoint> = _orchestratorPosition.asStateFlow()
+
     // --- Gestures & Interactivity ---
 
     /**
@@ -168,5 +178,106 @@ class PillConstellationManager(
 
     fun setAiStatus(status: ActorPillStatus) {
         _aiStatus.value = status
+    }
+
+    fun updateOrchestratorPosition(x: Float, y: Float) {
+        _orchestratorPosition.value = SpatialPoint(x, y)
+    }
+
+    /**
+     * Projects and spawns a new worker pill into existence from the Orchestrator (Red Pill).
+     * Supports 3 styles: BEAM_TELEPORT, MITOSIS_EJECT, and HOLOGRAPHIC_MATERIALIZE.
+     */
+    fun spawnWorkerPill(
+        targetConfig: ActorPillConfig,
+        targetPosition: SpatialPoint,
+        style: PillProjectionStyle = PillProjectionStyle.BEAM_TELEPORT,
+        sourcePosition: SpatialPoint? = null,
+        durationMs: Long = 650L
+    ): PillProjectionEvent {
+        val src = sourcePosition ?: _orchestratorPosition.value
+        val event = PillProjectionEvent(
+            id = "proj_${_customPills.value.size + 1}_${kotlinx.datetime.Clock.System.now().toEpochMilliseconds()}",
+            sourcePoint = src,
+            targetPoint = targetPosition,
+            targetPillConfig = targetConfig,
+            style = style,
+            durationMs = durationMs,
+            progress = 0f
+        )
+        _activeProjection.value = event
+
+        // Register worker pill into constellation
+        when (targetConfig.role) {
+            ActorRole.DETERMINISTIC_EDITOR -> _editorConfig.value = targetConfig
+            ActorRole.GENERATIVE_AI -> _aiConfig.value = targetConfig
+            else -> _customPills.update { it + (targetConfig.id to targetConfig) }
+        }
+
+        recordHappening(
+            recognizedUtterance = "luo toimija ${targetConfig.displayName}",
+            actorRole = ActorRole.ORCHESTRATOR_DICTATION,
+            actionName = "PROJECT_PILL",
+            details = "Projected ${targetConfig.displayName} using ${style.name}",
+            status = HappeningsEvent.EventStatus.COMMITTED
+        )
+
+        return event
+    }
+
+    fun completeProjection(projectionId: String) {
+        if (_activeProjection.value?.id == projectionId) {
+            _activeProjection.value = null
+        }
+    }
+
+    fun clearProjection() {
+        _activeProjection.value = null
+    }
+
+    /**
+     * Emits a volumetric target projection cone (warm orange-ish cone) from an actor pill
+     * highlighting a document object (word, phrase, or paraphrase).
+     */
+    fun projectTargetCone(
+        pillPosition: SpatialPoint,
+        targetBounds: TextRangeBounds,
+        targetRect: SpatialRect,
+        label: String? = null,
+        colorArgb: Long = 0xFFF97316L
+    ) {
+        _activeTargetCone.value = PillTargetCone(
+            pillPosition = pillPosition,
+            targetBounds = targetBounds,
+            targetRect = targetRect,
+            colorArgb = colorArgb,
+            targetLabel = label,
+            isPulsing = true
+        )
+    }
+
+    fun clearTargetCone() {
+        _activeTargetCone.value = null
+    }
+
+    /**
+     * Executes autonomous "fast go, fast stop" relocation for an actor pill.
+     */
+    fun movePillAutonomously(
+        pillId: String,
+        from: SpatialPoint,
+        to: SpatialPoint
+    ) {
+        val status = ActorPillStatus.AutonomousTransit(
+            from = from,
+            to = to,
+            progress = 0f,
+            motionStretch = 1.15f
+        )
+        when (pillId) {
+            _orchestratorConfig.value.id -> _orchestratorStatus.value = status
+            _aiConfig.value.id -> _aiStatus.value = status
+            else -> Unit
+        }
     }
 }

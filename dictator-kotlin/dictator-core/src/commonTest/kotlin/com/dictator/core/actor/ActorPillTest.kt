@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -231,5 +232,111 @@ class ActorPillTest {
         )
         assertEquals(1, manager.transcript.value.size)
         assertEquals("Kirjoita yhteenveto.", manager.transcript.value.first().text)
+    }
+
+    @Test
+    fun testOrchestratorProjectingNewPillsWith3Styles() = runTest {
+        val manager = PillConstellationManager(this)
+
+        // 1. Projection Style: BEAM_TELEPORT
+        val editorConfig = ActorPillConfig.createDefaultEditor(id = "worker_editor_1", name = "Beam Editor")
+        val beamEvent = manager.spawnWorkerPill(
+            targetConfig = editorConfig,
+            targetPosition = SpatialPoint(300f, 200f),
+            style = PillProjectionStyle.BEAM_TELEPORT
+        )
+        assertEquals(PillProjectionStyle.BEAM_TELEPORT, beamEvent.style)
+        assertEquals(editorConfig.id, beamEvent.targetPillConfig.id)
+        assertEquals(300f, beamEvent.targetPoint.x)
+        assertEquals(200f, beamEvent.targetPoint.y)
+        assertEquals(beamEvent, manager.activeProjection.value)
+
+        manager.completeProjection(beamEvent.id)
+        assertNull(manager.activeProjection.value)
+
+        // 2. Projection Style: MITOSIS_EJECT
+        val aiConfig = ActorPillConfig.createDefaultAi(id = "worker_ai_1", name = "Budded AI")
+        val mitosisEvent = manager.spawnWorkerPill(
+            targetConfig = aiConfig,
+            targetPosition = SpatialPoint(450f, 350f),
+            style = PillProjectionStyle.MITOSIS_EJECT
+        )
+        assertEquals(PillProjectionStyle.MITOSIS_EJECT, mitosisEvent.style)
+        assertEquals(mitosisEvent, manager.activeProjection.value)
+
+        manager.completeProjection(mitosisEvent.id)
+        assertNull(manager.activeProjection.value)
+
+        // 3. Projection Style: HOLOGRAPHIC_MATERIALIZE
+        val customConfig = ActorPillConfig(
+            id = "custom_actor_1",
+            role = ActorRole.CUSTOM,
+            displayName = "Holo Worker",
+            colorArgb = 0xFF8B5CF6L,
+            defaultGlyph = GlyphType.SPARK
+        )
+        val holoEvent = manager.spawnWorkerPill(
+            targetConfig = customConfig,
+            targetPosition = SpatialPoint(250f, 400f),
+            style = PillProjectionStyle.HOLOGRAPHIC_MATERIALIZE
+        )
+        assertEquals(PillProjectionStyle.HOLOGRAPHIC_MATERIALIZE, holoEvent.style)
+        assertEquals(holoEvent, manager.activeProjection.value)
+        assertTrue(manager.customPills.value.containsKey("custom_actor_1"))
+
+        manager.completeProjection(holoEvent.id)
+        assertNull(manager.activeProjection.value)
+    }
+
+    @Test
+    fun testTargetObjectProjectionConeHighlight() = runTest {
+        val manager = PillConstellationManager(this)
+        assertNull(manager.activeTargetCone.value)
+
+        val pillPos = SpatialPoint(100f, 80f)
+        val textBounds = TextRangeBounds(15, 30)
+        val targetRect = SpatialRect(left = 40f, top = 220f, right = 160f, bottom = 245f)
+
+        // Emit orange-ish projection cone
+        manager.projectTargetCone(
+            pillPosition = pillPos,
+            targetBounds = textBounds,
+            targetRect = targetRect,
+            label = "Paraphrase",
+            colorArgb = 0xFFF97316L
+        )
+
+        val activeCone = manager.activeTargetCone.value
+        assertNotNull(activeCone)
+        assertEquals(pillPos, activeCone.pillPosition)
+        assertEquals(textBounds, activeCone.targetBounds)
+        assertEquals(targetRect, activeCone.targetRect)
+        assertEquals("Paraphrase", activeCone.targetLabel)
+        assertEquals(0xFFF97316L, activeCone.colorArgb)
+        assertTrue(activeCone.isPulsing)
+
+        // Clear cone
+        manager.clearTargetCone()
+        assertNull(manager.activeTargetCone.value)
+    }
+
+    @Test
+    fun testAutonomousPillTransitFastGoFastStop() = runTest {
+        val manager = PillConstellationManager(this)
+        val fromPoint = SpatialPoint(50f, 50f)
+        val toPoint = SpatialPoint(400f, 250f)
+
+        manager.movePillAutonomously(
+            pillId = manager.orchestratorConfig.value.id,
+            from = fromPoint,
+            to = toPoint
+        )
+
+        val status = manager.orchestratorStatus.value
+        assertTrue(status is ActorPillStatus.AutonomousTransit)
+        assertEquals(fromPoint, status.from)
+        assertEquals(toPoint, status.to)
+        assertEquals(0f, status.progress)
+        assertEquals(1.15f, status.motionStretch)
     }
 }
