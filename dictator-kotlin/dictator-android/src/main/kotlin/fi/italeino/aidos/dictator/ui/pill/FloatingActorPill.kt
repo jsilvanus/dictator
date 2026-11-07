@@ -722,6 +722,7 @@ fun RedPillConversationHistoryPanel(
                             Text(
                                 text = turn.text,
                                 fontSize = 10.sp,
+                                lineHeight = 13.sp,
                                 color = if (isUser) Color.White else Color(0xFF1C1917),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
