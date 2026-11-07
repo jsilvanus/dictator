@@ -1,5 +1,19 @@
 package com.dictator.desktop.ui
 
+import kotlin.math.roundToInt
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -60,6 +74,32 @@ fun ModeAWorkspaceView(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsState()
+
+    val density = LocalDensity.current
+    var textFieldValue by remember(state.content) {
+        val initialCursor = state.cursorPosition.coerceIn(0, state.content.length)
+        mutableStateOf(
+            TextFieldValue(
+                text = state.content,
+                selection = TextRange(initialCursor)
+            )
+        )
+    }
+
+    // Default estimate for first layout pass (24dp panel padding + 16dp inner editor padding = 40dp X,
+    // 24dp panel padding + 56dp title + 16dp spacer + 16dp inner editor padding = 112dp Y)
+    var editorOriginOffset by remember {
+        mutableStateOf(
+            with(density) {
+                IntOffset(40.dp.roundToPx(), 112.dp.roundToPx())
+            }
+        )
+    }
+    var cursorLocalOffset by remember {
+        // Initial fallback offset for cursor at index 11 (after "Welcome to "): ~90px left, 0px top
+        val initialLeft = if (state.content.startsWith("Welcome to ")) 90f else 0f
+        mutableStateOf(Offset(initialLeft, 0f))
+    }
 
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // 1. Desktop Application Header Toolbar
@@ -251,13 +291,52 @@ fun ModeAWorkspaceView(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    // Document Content Field
-                    OutlinedTextField(
-                        value = state.content,
-                        onValueChange = { viewModel.updateContent(it) },
-                        placeholder = { Text("Type here, or click Dictate to stream speech...") },
-                        modifier = Modifier.fillMaxWidth().weight(1f)
-                    )
+                    // Document Content Field with BasicTextField and live cursor tracking
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                            .padding(16.dp)
+                            .onGloballyPositioned { coordinates ->
+                                val posInParent = coordinates.positionInParent()
+                                val panelPaddingPx = with(density) { 24.dp.roundToPx() }
+                                editorOriginOffset = IntOffset(
+                                    (panelPaddingPx + posInParent.x).roundToInt(),
+                                    (panelPaddingPx + posInParent.y).roundToInt()
+                                )
+                            }
+                    ) {
+                        BasicTextField(
+                            value = textFieldValue,
+                            onValueChange = { newValue ->
+                                textFieldValue = newValue
+                                viewModel.updateContent(newValue.text, newValue.selection.start)
+                            },
+                            onTextLayout = { textLayoutResult ->
+                                val currentSel = textFieldValue.selection.start.coerceIn(0, textFieldValue.text.length)
+                                val rect = textLayoutResult.getCursorRect(currentSel)
+                                cursorLocalOffset = Offset(rect.left, rect.top)
+                            },
+                            textStyle = TextStyle(
+                                fontSize = 15.sp,
+                                lineHeight = 22.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Normal
+                            ),
+                            cursorBrush = SolidColor(Color.Transparent), // Custom blinking red cursor is rendered by PillConstellationOverlay
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        if (textFieldValue.text.isEmpty()) {
+                            Text(
+                                text = "Type here, or click Dictate to stream speech...",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                fontSize = 15.sp
+                            )
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -280,10 +359,13 @@ fun ModeAWorkspaceView(
                 }
 
                 // TCR Pill Constellation Overlay: Red Orchestrator Pill, Worker Pills, HUD & Drawer
+                val dynamicCursorX = editorOriginOffset.x + cursorLocalOffset.x.roundToInt()
+                val dynamicCursorY = editorOriginOffset.y + cursorLocalOffset.y.roundToInt()
+
                 PillConstellationOverlay(
                     manager = viewModel.pillManager,
-                    cursorX = 90,
-                    cursorY = 160,
+                    cursorX = dynamicCursorX,
+                    cursorY = dynamicCursorY,
                     modifier = Modifier.fillMaxSize(),
                     onDragCursor = { /* drag cursor if needed */ }
                 )

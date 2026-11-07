@@ -1,6 +1,19 @@
 package fi.italeino.aidos.dictator.ui.pill
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -75,21 +88,37 @@ fun PillConstellationOverlay(
         }
     }
 
-    val effectiveRedPillX = when (val s = orchestratorStatus) {
+    val density = LocalDensity.current
+    val pillHalfWidthPx = with(density) { 24.dp.roundToPx() }
+    val pillHoverOffsetYPx = with(density) { 36.dp.roundToPx() }
+
+    val targetRedPillX = when (val s = orchestratorStatus) {
         is ActorPillStatus.AutonomousTransit -> {
             val cur = s.from.x + (s.to.x - s.from.x) * transitProgress.value
             cur.roundToInt().coerceAtLeast(16)
         }
-        else -> cursorX.coerceAtLeast(16)
+        else -> (cursorX - pillHalfWidthPx + 1).coerceAtLeast(16)
     }
 
-    val effectiveRedPillY = when (val s = orchestratorStatus) {
+    val targetRedPillY = when (val s = orchestratorStatus) {
         is ActorPillStatus.AutonomousTransit -> {
             val cur = s.from.y + (s.to.y - s.from.y) * transitProgress.value
             (cur - 48).roundToInt().coerceAtLeast(16)
         }
-        else -> (cursorY - 48).coerceAtLeast(16)
+        else -> (cursorY - pillHoverOffsetYPx).coerceAtLeast(16)
     }
+
+    // Smooth spring hover physics when cursor moves
+    val animatedRedPillX by animateIntAsState(
+        targetValue = targetRedPillX,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
+        label = "pillX"
+    )
+    val animatedRedPillY by animateIntAsState(
+        targetValue = targetRedPillY,
+        animationSpec = spring(stiffness = 500f, dampingRatio = 0.75f),
+        label = "pillY"
+    )
 
     Box(modifier = modifier.fillMaxSize()) {
         // 0a. Target Object Volumetric Projection Cone (Orange-ish cone highlighting word/phrase)
@@ -105,7 +134,29 @@ fun PillConstellationOverlay(
             )
         }
 
-        // 1. Red Pill: Anchored above cursor / autonomous coordinates
+        // 0c. Blinking Red Cursor under the hovering Red Pill in inline mode
+        if (orchestratorStatus !is ActorPillStatus.AutonomousTransit) {
+            val infiniteTransition = rememberInfiniteTransition(label = "cursorBlink")
+            val cursorAlpha by infiniteTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 0f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 530, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "cursorAlpha"
+            )
+
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(x = cursorX, y = cursorY) }
+                    .size(width = 2.dp, height = 20.dp)
+                    .alpha(cursorAlpha)
+                    .background(Color(0xFFFF5C4D), shape = RoundedCornerShape(1.dp))
+            )
+        }
+
+        // 1. Red Pill: Anchored hovering above cursor / autonomous coordinates
         FloatingActorPill(
             config = orchestratorConfig,
             status = orchestratorStatus,
@@ -113,7 +164,7 @@ fun PillConstellationOverlay(
             onDoubleClick = { manager.onPillDoubleClick(orchestratorConfig.id) },
             onDragCursor = onDragCursor,
             modifier = Modifier.offset {
-                IntOffset(x = effectiveRedPillX, y = effectiveRedPillY)
+                IntOffset(x = animatedRedPillX, y = animatedRedPillY)
             }
         )
 

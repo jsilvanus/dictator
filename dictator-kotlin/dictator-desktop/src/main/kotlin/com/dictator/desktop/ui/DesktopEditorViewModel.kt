@@ -128,11 +128,13 @@ class DesktopEditorViewModel(
         scope.launch {
             val docAndContent = documentStore.load(documentId)
             if (docAndContent != null) {
+                val text = docAndContent.content
+                val initialCursor = if (text.startsWith("Welcome to ")) 11 else text.length
                 _state.value = _state.value.copy(
                     activeDocumentId = documentId,
                     title = docAndContent.document.title,
-                    content = docAndContent.content,
-                    cursorPosition = docAndContent.content.length
+                    content = text,
+                    cursorPosition = initialCursor
                 )
             }
         }
