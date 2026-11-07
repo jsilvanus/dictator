@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -40,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
@@ -61,6 +63,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
@@ -515,29 +518,35 @@ fun RedPillThoughtBubble(
     onDismiss: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    val bubbleShape = RoundedCornerShape(14.dp)
+    val strokeWidthDp = 1.25.dp
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier.padding(bottom = 6.dp)
     ) {
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0xFFFBF8F2),
+        Box(
             modifier = Modifier
-                .shadow(elevation = 3.dp, shape = RoundedCornerShape(14.dp))
-                .drawBehind {
+                .shadow(elevation = 3.dp, shape = bubbleShape)
+                .background(color = Color(0xFFFBF8F2), shape = bubbleShape)
+                .drawWithContent {
+                    drawContent()
+                    val strokeWidth = strokeWidthDp.toPx()
+                    val halfStroke = strokeWidth / 2f
                     val stroke = Stroke(
-                        width = 1.25.dp.toPx(),
+                        width = strokeWidth,
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 5f), 0f)
                     )
                     drawRoundRect(
                         color = Color(0xFFCBBFAF),
-                        size = size,
-                        cornerRadius = CornerRadius(14.dp.toPx(), 14.dp.toPx()),
+                        topLeft = Offset(halfStroke, halfStroke),
+                        size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                        cornerRadius = CornerRadius((14.dp.toPx() - halfStroke).coerceAtLeast(0f)),
                         style = stroke
                     )
                 }
-                .padding(horizontal = 12.dp, vertical = 7.dp)
                 .clickable { onDismiss?.invoke() }
+                .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             Text(
                 text = text,
@@ -585,16 +594,15 @@ fun RedPillQuestionBubble(
         Surface(
             shape = RoundedCornerShape(14.dp),
             color = Color(0xFFFBF8F2),
+            shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, Color(0xFFE0C9A6)),
             modifier = Modifier
-                .shadow(elevation = 4.dp, shape = RoundedCornerShape(14.dp))
-                .border(
-                    width = 1.dp,
-                    color = Color(0xFFE0C9A6),
-                    shape = RoundedCornerShape(14.dp)
-                )
-                .padding(10.dp)
         ) {
-            Column(modifier = Modifier.widthIn(min = 160.dp, max = 240.dp)) {
+            Column(
+                modifier = Modifier
+                    .widthIn(min = 160.dp, max = 240.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clickable { isInputRevealed = !isInputRevealed }
@@ -616,7 +624,7 @@ fun RedPillQuestionBubble(
                 }
 
                 if (isInputRevealed) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
@@ -676,14 +684,13 @@ fun RedPillConversationHistoryPanel(
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFFFBF8F2),
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, Color(0xFFE0C9A6)),
         modifier = modifier
             .padding(bottom = 6.dp)
-            .shadow(elevation = 6.dp, shape = RoundedCornerShape(16.dp))
-            .border(width = 1.dp, color = Color(0xFFE0C9A6), shape = RoundedCornerShape(16.dp))
             .widthIn(min = 240.dp, max = 320.dp)
-            .padding(10.dp)
     ) {
-        Column {
+        Column(modifier = Modifier.padding(12.dp)) {
             Text(
                 text = "💬 Keskusteluhistoria",
                 fontSize = 11.sp,
@@ -708,18 +715,14 @@ fun RedPillConversationHistoryPanel(
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = if (isUser) Color(0xFFEF4444) else Color.White,
+                            border = if (isUser) null else BorderStroke(0.5.dp, Color(0xFFE5E5E5)),
                             modifier = Modifier
-                                .border(
-                                    width = 0.5.dp,
-                                    color = if (isUser) Color.Transparent else Color(0xFFE5E5E5),
-                                    shape = RoundedCornerShape(8.dp)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = turn.text,
                                 fontSize = 10.sp,
-                                color = if (isUser) Color.White else Color(0xFF1C1917)
+                                color = if (isUser) Color.White else Color(0xFF1C1917),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
                     }
