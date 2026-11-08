@@ -49,10 +49,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dictator.core.actor.PillProjectionStyle
-import com.dictator.core.actor.RedPillTextMode
-import fi.italeino.aidos.dictator.ui.pill.FloatingActorPill
-import fi.italeino.aidos.dictator.ui.pill.PillProjectionOverlay
+import dev.aidos.tcr.actor.PillProjectionStyle
+import dev.aidos.tcr.actor.RedPillTextMode
+import dev.aidos.tcr.pill.FloatingActorPill
+import dev.aidos.tcr.pill.PillProjectionOverlay
 
 /**
  * Mode B: Floating Autonomous Co-Pilot Window dedicated to the Red Pill.
@@ -252,7 +252,7 @@ fun ModeBFloatingCoPilotView(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = if (editorState.isRecording) "Recording 16kHz…" else "Speak to Co-Pilot",
+                            text = if (editorState.isRecording) "Recording 16kHzâ€¦" else "Speak to Co-Pilot",
                             color = Color.White,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold

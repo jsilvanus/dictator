@@ -11,8 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.dictator.core.actor.PillProjectionStyle
-import com.dictator.core.actor.RedPillTextMode
+import dev.aidos.tcr.actor.PillProjectionStyle
+import dev.aidos.tcr.actor.RedPillTextMode
 import fi.italeino.aidos.dictator.ui.theme.DictatorTheme
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File

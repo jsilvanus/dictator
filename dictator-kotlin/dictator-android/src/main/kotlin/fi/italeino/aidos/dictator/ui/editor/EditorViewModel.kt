@@ -7,13 +7,13 @@ import fi.italeino.aidos.dictator.data.dictation.DictationEngine
 import fi.italeino.aidos.dictator.data.dictation.DictationEngines
 import fi.italeino.aidos.dictator.data.dictation.DictationEngineKind
 import fi.italeino.aidos.dictator.data.dictation.DictationListener
-import com.dictator.core.actor.ActorPillStatus
-import com.dictator.core.actor.ActorRole
-import com.dictator.core.actor.GlyphType
-import com.dictator.core.actor.HappeningsEvent
-import com.dictator.core.actor.OperationSeverity
-import com.dictator.core.actor.PillConstellationManager
-import com.dictator.core.actor.TextRangeBounds
+import dev.aidos.tcr.actor.ActorPillStatus
+import dev.aidos.tcr.actor.ActorRole
+import dev.aidos.tcr.actor.GlyphType
+import dev.aidos.tcr.actor.HappeningsEvent
+import dev.aidos.tcr.actor.OperationSeverity
+import dev.aidos.tcr.actor.PillConstellationManager
+import dev.aidos.tcr.actor.TextRangeBounds
 import com.dictator.core.data.local.VoiceSettingsRepository
 import com.dictator.core.data.privacy.ProviderPolicyManager
 import com.dictator.core.service.AiService
@@ -51,7 +51,7 @@ data class AiSheetState(
     val result: String? = null,
     val error: String? = null,
     val scope: AiScope = AiScope.DOCUMENT,
-    /** Where the text goes: "On this device (Aidos Engine)" or "Anthropic Claude" … */
+    /** Where the text goes: "On this device (Aidos Engine)" or "Anthropic Claude" â€¦ */
     val providerLabel: String = "",
     val providerIsLocal: Boolean = true,
     /** Set when the request would leave the device and needs the user's OK first. */
@@ -475,7 +475,7 @@ class EditorViewModel constructor(
         return if (s.ai.scope == AiScope.SELECTION && range != null) s.content.substring(range.first, range.last + 1) else s.content
     }
 
-    /** Runs the request, or — for a provider that is not on this device — asks for consent first. */
+    /** Runs the request, or â€” for a provider that is not on this device â€” asks for consent first. */
     fun runAi() {
         val ai = _state.value.ai
         if (ai.running || ai.prompt.isBlank()) return
@@ -508,7 +508,7 @@ class EditorViewModel constructor(
     private fun sendAi(text: String) {
         val prompt = _state.value.ai.prompt
         _state.value = _state.value.copy(ai = _state.value.ai.copy(running = true, error = null, result = null))
-        pillManager.setAiStatus(ActorPillStatus.WorkingGeneric(null, "Generoidaan tekoälyvastausta..."))
+        pillManager.setAiStatus(ActorPillStatus.WorkingGeneric(null, "Generoidaan tekoÃ¤lyvastausta..."))
         viewModelScope.launch {
             try {
                 val answer = withContext(ioDispatcher) {

@@ -13,6 +13,9 @@ kotlin {
     sourceSets {
         val commonMain by getting {
             dependencies {
+                // TCR Unified Component Registry
+                api("dev.aidos.tcr:aidos-tcr:0.1.0")
+
                 // Kotlin standard library
                 implementation(kotlin("stdlib"))
 

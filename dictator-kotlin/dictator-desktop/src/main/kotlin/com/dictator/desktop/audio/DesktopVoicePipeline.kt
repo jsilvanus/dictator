@@ -1,14 +1,14 @@
 package com.dictator.desktop.audio
 
-import com.dictator.core.actor.ActorPillStatus
-import com.dictator.core.actor.ActorRole
-import com.dictator.core.actor.GlyphType
-import com.dictator.core.actor.HappeningsEvent
-import com.dictator.core.actor.PillConstellationManager
-import com.dictator.core.actor.RedPillPipState
-import com.dictator.core.actor.RedPillState
-import com.dictator.core.actor.RedPillTextMode
-import com.dictator.core.actor.TextRangeBounds
+import dev.aidos.tcr.actor.ActorPillStatus
+import dev.aidos.tcr.actor.ActorRole
+import dev.aidos.tcr.actor.GlyphType
+import dev.aidos.tcr.actor.HappeningsEvent
+import dev.aidos.tcr.actor.PillConstellationManager
+import dev.aidos.tcr.actor.RedPillPipState
+import dev.aidos.tcr.actor.RedPillState
+import dev.aidos.tcr.actor.RedPillTextMode
+import dev.aidos.tcr.actor.TextRangeBounds
 import com.dictator.core.util.voice.ParsedCommand
 import com.dictator.core.util.voice.PunctuationNormalizer
 import com.dictator.core.util.voice.VoiceCommandParser
@@ -82,7 +82,7 @@ class DesktopVoicePipeline(
                 durationMs = 3000L,
                 remainingMs = 3000L,
                 progress = 0f,
-                actionDescription = "Listening…",
+                actionDescription = "Listeningâ€¦",
                 glyph = GlyphType.MIC,
                 isPaused = false
             )
@@ -124,7 +124,7 @@ class DesktopVoicePipeline(
         pillManager?.setOrchestratorStatus(
             ActorPillStatus.WorkingGeneric(
                 progress = 0.5f,
-                statusMessage = "Transcribing…"
+                statusMessage = "Transcribingâ€¦"
             )
         )
 

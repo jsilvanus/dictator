@@ -61,7 +61,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import fi.italeino.aidos.dictator.ui.pill.PillConstellationOverlay
+import dev.aidos.tcr.pill.PillConstellationOverlay
 
 /**
  * Mode A: Full Workspace Window hosting document list, editor canvas,

@@ -18,6 +18,9 @@ dependencies {
     // Core library
     implementation(project(":dictator-core"))
 
+    // TCR Unified Component Registry
+    implementation("dev.aidos.tcr:aidos-tcr:0.1.0")
+
     // Aidos SDK client
     implementation("fi.italeino.aidos.sdk:aidos-sdk-client:${providers.gradleProperty("aidosSdkVersion").getOrElse("0.1.0")}")
 

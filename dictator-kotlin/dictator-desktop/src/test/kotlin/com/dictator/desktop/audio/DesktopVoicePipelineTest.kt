@@ -1,8 +1,8 @@
 package com.dictator.desktop.audio
 
-import com.dictator.core.actor.PillConstellationManager
-import com.dictator.core.actor.RedPillPipState
-import com.dictator.core.actor.RedPillState
+import dev.aidos.tcr.actor.PillConstellationManager
+import dev.aidos.tcr.actor.RedPillPipState
+import dev.aidos.tcr.actor.RedPillState
 import com.dictator.core.util.voice.CommandType
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow

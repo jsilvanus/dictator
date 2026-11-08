@@ -1,6 +1,6 @@
-﻿package fi.italeino.aidos.dictator.ui.editor
+package fi.italeino.aidos.dictator.ui.editor
 
-import fi.italeino.aidos.dictator.ui.pill.PillConstellationOverlay
+import dev.aidos.tcr.pill.PillConstellationOverlay
 
 import android.Manifest
 import android.content.pm.PackageManager

@@ -36,7 +36,10 @@ dependencyResolutionManagement {
         // CI / releases: GitHub Packages, authenticated with `gpr.user`/`gpr.key` Gradle
         // properties or GITHUB_ACTOR/GITHUB_TOKEN (read:packages), with -PaidosSdkVersion=<version>.
         mavenLocal {
-            content { includeGroup("fi.italeino.aidos.sdk") }
+            content {
+                includeGroup("fi.italeino.aidos.sdk")
+                includeGroup("dev.aidos.tcr")
+            }
         }
         maven {
             name = "AidosGitHubPackages"
@@ -56,6 +59,15 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "dictator"
+
+val aidosTcrCandidates = listOf(
+    file("../../aidos-tcr"),
+    file("c:/Users/jsilv/Code/aidos-tcr")
+)
+val aidosTcrDir = aidosTcrCandidates.firstOrNull { it.exists() }
+if (aidosTcrDir != null) {
+    includeBuild(aidosTcrDir)
+}
 
 include(":dictator-core")
 include(":dictator-android")

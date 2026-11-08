@@ -1,4 +1,4 @@
-﻿package fi.italeino.aidos.dictator.data.dictation
+package fi.italeino.aidos.dictator.data.dictation
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
@@ -38,6 +38,7 @@ class AidosSpeechEngine(
     private val main = Handler(Looper.getMainLooper())
     private var scope: CoroutineScope? = null
     private var capture: Job? = null
+    @Volatile private var activeRecord: AudioRecord? = null
     @Volatile private var stopRequested = false
     @Volatile private var cancelled = false
 
@@ -59,8 +60,17 @@ class AidosSpeechEngine(
 
             val reason = unavailableReason()
             if (reason != null) { post { listener.onError(reason) }; return@launch }
-            val model = preferredModel()?.takeIf { it.isNotBlank() }
-                ?: connection.client.capabilities().models.first { it.kind == "stt" }.id
+            val sttModels = connection.client.capabilities().models.filter { it.kind == "stt" }
+            val preferred = preferredModel()?.takeIf { it.isNotBlank() }
+            val model = if (preferred != null && sttModels.any { it.id == preferred }) {
+                preferred
+            } else {
+                sttModels.firstOrNull()?.id
+            }
+            if (model == null) {
+                post { listener.onError("Aidos Engine has no speech model installed. Add a Whisper model in Aidos Engine.") }
+                return@launch
+            }
 
             val segmenter = UtteranceSegmenter()
             val minBuffer = AudioRecord.getMinBufferSize(segmenter.sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -73,6 +83,7 @@ class AidosSpeechEngine(
                 post { listener.onError("Could not open the microphone.") }
                 return@launch
             }
+            activeRecord = record
 
             // Utterances are transcribed one at a time, in spoken order, while capture continues.
             val queue = Channel<ShortArray>(Channel.UNLIMITED)
@@ -102,7 +113,7 @@ class AidosSpeechEngine(
                         when (event) {
                             is UtteranceSegmenter.Event.Level -> post { listener.onLevel(event.value) }
                             is UtteranceSegmenter.Event.Utterance -> queue.trySend(event.pcm)
-                            UtteranceSegmenter.Event.SpeechStarted -> Unit
+                            UtteranceSegmenter.Event.SpeechStarted -> post { listener.onPartial("…") }
                         }
                     }
                 }
@@ -110,6 +121,7 @@ class AidosSpeechEngine(
             } finally {
                 runCatching { record.stop() }
                 record.release()
+                if (activeRecord === record) activeRecord = null
                 queue.close()
             }
             transcriber.join()
@@ -117,11 +129,15 @@ class AidosSpeechEngine(
         }
     }
 
-    override fun stop() { stopRequested = true }
+    override fun stop() {
+        stopRequested = true
+        runCatching { activeRecord?.stop() }
+    }
 
     override fun cancel() {
         cancelled = true
         stopRequested = true
+        runCatching { activeRecord?.stop() }
         scope?.cancel()
         scope = null
         main.removeCallbacksAndMessages(null)

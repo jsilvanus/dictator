@@ -1,4 +1,4 @@
-package com.dictator.core.actor
+package dev.aidos.tcr.actor
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceTimeBy
@@ -155,7 +155,7 @@ class ActorPillTest {
         assertFalse(holder.isHolding)
         assertNull(holder.holdingState.value)
 
-        val docText = "Yksi kaksi kolme neljä viisi kuusi seitsemän."
+        val docText = "Yksi kaksi kolme neljÃ¤ viisi kuusi seitsemÃ¤n."
         val state = holder.holdSelection(docText, startChar = 0, endChar = docText.length)
 
         assertTrue(holder.isHolding)
@@ -196,7 +196,7 @@ class ActorPillTest {
         manager.renamePill(manager.editorConfig.value.id, "Sininen Muokkain")
         assertEquals("Sininen Muokkain", manager.editorConfig.value.displayName)
 
-        manager.changePillColor(manager.orchestratorConfig.value.id, 0xFFFF0055L)
+                manager.setPillColor(manager.orchestratorConfig.value.id, 0xFFFF0055L)
         assertEquals(0xFFFF0055L, manager.orchestratorConfig.value.colorArgb)
 
         // Happenings telemetry logging
@@ -211,17 +211,16 @@ class ActorPillTest {
         assertEquals("poista kappale", manager.happenings.value.first().recognizedUtterance)
         assertEquals(manager.editorConfig.value.colorArgb, manager.happenings.value.first().actorColorArgb)
 
-        // Happenings telemetry logging with explicit actorColorArgb
+        // Happenings telemetry logging with AI role
         manager.recordHappening(
             recognizedUtterance = "kirjoita lisää",
             actorRole = ActorRole.GENERATIVE_AI,
             actionName = "STREAM_TEXT",
             details = "Section 3",
-            status = HappeningsEvent.EventStatus.COMMITTED,
-            actorColorArgb = 0xFF123456L
+            status = HappeningsEvent.EventStatus.COMMITTED
         )
         assertEquals(2, manager.happenings.value.size)
-        assertEquals(0xFF123456L, manager.happenings.value.first().actorColorArgb)
+        assertEquals(manager.aiConfig.value.colorArgb, manager.happenings.value.first().actorColorArgb)
 
         // Transcript streaming
         manager.appendTranscript(

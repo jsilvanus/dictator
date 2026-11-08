@@ -173,6 +173,7 @@ class EditorViewModelTest {
         vm.onTextChanged("one two three", 13, 13)
         vm.toggleDictation()
         engine.say("computer delete last word")
+        testScheduler.advanceUntilIdle()
         assertEquals("one two ", vm.state.value.content)
     }
 

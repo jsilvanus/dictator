@@ -26,8 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.pulltorefresh.PullToRefreshContainer
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,14 +50,8 @@ fun DocumentListScreen(
     onLogout: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsState()
-    val pullToRefreshState = rememberPullToRefreshState()
     var showNewDocumentDialog by remember { mutableStateOf(false) }
     var newDocTitle by remember { mutableStateOf("") }
-
-    if (pullToRefreshState.isRefreshing) {
-        viewModel.onRefresh()
-        pullToRefreshState.endRefresh()
-    }
 
     Scaffold(
         topBar = {
@@ -87,7 +79,6 @@ fun DocumentListScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .nestedScroll(pullToRefreshState.nestedScrollConnection)
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Search bar
@@ -191,10 +182,7 @@ fun DocumentListScreen(
                 }
             }
 
-            PullToRefreshContainer(
-                modifier = Modifier.align(Alignment.TopCenter),
-                state = pullToRefreshState
-            )
+
         }
     }
 

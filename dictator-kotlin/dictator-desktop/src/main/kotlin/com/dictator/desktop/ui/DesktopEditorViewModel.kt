@@ -1,17 +1,17 @@
 package com.dictator.desktop.ui
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import com.dictator.core.actor.ActorPillConfig
-import com.dictator.core.actor.ActorRole
-import com.dictator.core.actor.GlyphType
-import com.dictator.core.actor.PillConstellationManager
-import com.dictator.core.actor.PillProjectionStyle
-import com.dictator.core.actor.PipSymbolShape
-import com.dictator.core.actor.RedPillPipState
-import com.dictator.core.actor.RedPillState
-import com.dictator.core.actor.RedPillTextMode
-import com.dictator.core.actor.RedPillTurn
-import com.dictator.core.actor.SpatialPoint
+import dev.aidos.tcr.actor.ActorPillConfig
+import dev.aidos.tcr.actor.ActorRole
+import dev.aidos.tcr.actor.GlyphType
+import dev.aidos.tcr.actor.PillConstellationManager
+import dev.aidos.tcr.actor.PillProjectionStyle
+import dev.aidos.tcr.actor.PipSymbolShape
+import dev.aidos.tcr.actor.RedPillPipState
+import dev.aidos.tcr.actor.RedPillState
+import dev.aidos.tcr.actor.RedPillTextMode
+import dev.aidos.tcr.actor.RedPillTurn
+import dev.aidos.tcr.actor.SpatialPoint
 import com.dictator.core.data.database.DatabaseManager
 import com.dictator.core.data.local.LocalDocumentRepository
 import com.dictator.core.data.local.LocalDocumentVersionRepository
@@ -196,7 +196,7 @@ class DesktopEditorViewModel(
 
     fun toggleVoiceRecording() {
         if (_state.value.isRecording) {
-            _state.value = _state.value.copy(isRecording = false, statusMessage = "Transcribing…")
+            _state.value = _state.value.copy(isRecording = false, statusMessage = "Transcribingâ€¦")
             voicePipeline.stopListening { actionResult ->
                 when (actionResult) {
                     is VoiceActionResult.TextInserted -> {
@@ -226,7 +226,7 @@ class DesktopEditorViewModel(
             }
             _state.value = _state.value.copy(
                 isRecording = started,
-                statusMessage = if (started) "Listening (16kHz WAV)…" else "Microphone unavailable"
+                statusMessage = if (started) "Listening (16kHz WAV)â€¦" else "Microphone unavailable"
             )
         }
     }

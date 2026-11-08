@@ -78,6 +78,9 @@ kotlin {
 dependencies {
 
     // Core library dependency (from dictator-core)
+    // TCR Unified Component Registry
+    implementation("dev.aidos.tcr:aidos-tcr:0.1.0")
+
     implementation(project(":dictator-core"))
 
     // Aidos SDK client (docs/AIDOS_SDK_INTEGRATION_PLAN.md, D-1): handshake + loopback transport to
@@ -87,7 +90,7 @@ dependencies {
     implementation("fi.italeino.aidos.sdk:aidos-sdk-client:${providers.gradleProperty("aidosSdkVersion").getOrElse("0.1.0")}")
 
     // Jetpack Compose
-    val composeBom = platform("androidx.compose:compose-bom:2024.02.00")
+    val composeBom = enforcedPlatform("androidx.compose:compose-bom:2024.02.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")

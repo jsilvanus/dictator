@@ -1,9 +1,9 @@
 package com.dictator.desktop.ui
 
-import com.dictator.core.actor.PillProjectionStyle
-import com.dictator.core.actor.PipSymbolShape
-import com.dictator.core.actor.RedPillPipState
-import com.dictator.core.actor.RedPillTextMode
+import dev.aidos.tcr.actor.PillProjectionStyle
+import dev.aidos.tcr.actor.PipSymbolShape
+import dev.aidos.tcr.actor.RedPillPipState
+import dev.aidos.tcr.actor.RedPillTextMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
