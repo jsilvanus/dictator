@@ -1,4 +1,4 @@
-﻿package fi.italeino.aidos.dictator.data.ai
+package fi.italeino.aidos.dictator.data.ai
 
 import fi.italeino.aidos.dictator.data.AidosEngineConnection
 import com.dictator.core.data.ai.AiChatRequest
@@ -18,22 +18,22 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
 /**
- * On-device AI through Aidos Engine (docs/AIDOS_SDK_INTEGRATION_PLAN.md, D1). Implements
- * dictator-core's [com.dictator.core.data.ai.AiProvider] on top of the Aidos SDK, which dictator-core
- * cannot depend on (the SDK is Android-only).
+ * On-device AI through Aidos Engine (docs/AIDOS_SDK_INTEGRATION_PLAN.md, D1; RFC-0105 Phase 2).
+ * Implements dictator-core's [com.dictator.core.data.ai.AiProvider] on top of the Aidos SDK, which
+ * dictator-core cannot depend on (the SDK is Android-only).
  *
- * There is deliberately no automatic fallback to a cloud provider when Engine is unavailable: a user
- * who chose on-device processing must not have a document silently sent to a third party because
- * Engine was not running. The failure names what to do instead ([AidosEngineConnection.explain]).
+ * Defaults its chat model id to [VIRTUAL_CHAT_MODEL_ID] (`aidos:chat`) so Engine resolves the
+ * virtual model across trusted peers/groups or local fallback under the caller's locality policy
+ * (RFC-0105 Phase 2), while dictation (`AidosSpeechEngine`) stays `local_only`.
  *
- * @param preferredModel Engine model id, or blank to use the first LLM Engine reports.
+ * @param preferredModel Engine model id, or blank to use [VIRTUAL_CHAT_MODEL_ID] (`aidos:chat`).
  */
 class AidosProvider(
     private val connection: AidosEngineConnection,
     private val preferredModel: String = "",
     temperature: Double = 0.7,
     maxTokens: Int = 2048
-) : BaseAiProvider(preferredModel.ifBlank { "engine-default" }, temperature, maxTokens) {
+) : BaseAiProvider(preferredModel.ifBlank { VIRTUAL_CHAT_MODEL_ID }, temperature, maxTokens) {
 
     override fun isConfigured(): Boolean = true
 
@@ -45,8 +45,11 @@ class AidosProvider(
             throw IllegalStateException(AidosEngineConnection.explain(availability))
         }
         if (preferredModel.isNotBlank()) return@withContext preferredModel
-        return@withContext connection.client.capabilities().models.firstOrNull { it.kind == "llm" }?.id
-            ?: throw IllegalStateException("Aidos Engine has no language model installed. Add one in Aidos Engine.")
+        val hasLlm = connection.client.capabilities().models.any { it.kind == "llm" || it.id == VIRTUAL_CHAT_MODEL_ID }
+        if (!hasLlm) {
+            throw IllegalStateException("Aidos Engine has no language model installed. Add one in Aidos Engine.")
+        }
+        return@withContext VIRTUAL_CHAT_MODEL_ID
     }
 
     override suspend fun askInline(request: AiInlineRequest): AiResponse = withContext(Dispatchers.IO) {
@@ -58,7 +61,9 @@ class AidosProvider(
         }
         val response = connection.client.chatCompletion(
             ChatCompletionRequest(model = modelId, messages = messages, temperature = temp.toFloat(), max_tokens = tokens)
-        ) ?: throw IllegalStateException("Aidos Engine did not return a response.")
+        ) ?: throw IllegalStateException(
+            connection.client.lastError?.userActionableMessage() ?: "Aidos Engine did not return a response."
+        )
         val text = response.choices.firstOrNull()?.message?.content.orEmpty()
         AiResponse(
             content = text,
@@ -79,21 +84,34 @@ class AidosProvider(
             request.messages.forEach { add(ChatMessage(it.role, it.content)) }
         }
         var produced = false
-        connection.client.streamChatCompletion(
-            ChatCompletionRequest(
-                model = modelId,
-                messages = messages,
-                temperature = (request.temperature ?: temperature).toFloat(),
-                max_tokens = request.maxTokens ?: maxTokens,
-                stream = true
-            )
-        ).collect { chunk ->
-            chunk.choices.firstOrNull()?.delta?.content?.takeIf { it.isNotEmpty() }?.let {
-                produced = true
-                emit(AiStreamChunk.Delta(it))
+        try {
+            connection.client.streamChatCompletion(
+                ChatCompletionRequest(
+                    model = modelId,
+                    messages = messages,
+                    temperature = (request.temperature ?: temperature).toFloat(),
+                    max_tokens = request.maxTokens ?: maxTokens,
+                    stream = true
+                )
+            ).collect { chunk ->
+                chunk.choices.firstOrNull()?.delta?.content?.takeIf { it.isNotEmpty() }?.let {
+                    produced = true
+                    emit(AiStreamChunk.Delta(it))
+                }
             }
+        } catch (e: Exception) {
+            emit(AiStreamChunk.Error(e.message ?: "Aidos Engine inference failed"))
+            return@flow
         }
-        // The SDK's stream is silent on failure (it just completes), so no output means no answer.
-        if (produced) emit(AiStreamChunk.Complete) else emit(AiStreamChunk.Error("Aidos Engine returned no output."))
+        if (produced) {
+            emit(AiStreamChunk.Complete)
+        } else {
+            val err = connection.client.lastError
+            emit(AiStreamChunk.Error(err?.userActionableMessage() ?: "Aidos Engine returned no output."))
+        }
+    }.flowOn(Dispatchers.IO)
+
+    companion object {
+        const val VIRTUAL_CHAT_MODEL_ID = "aidos:chat"
     }
 }
