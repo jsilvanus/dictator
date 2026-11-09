@@ -1,4 +1,4 @@
-﻿package fi.italeino.aidos.dictator.ui.settings
+package fi.italeino.aidos.dictator.ui.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -916,7 +916,20 @@ private fun ModelPicker(label: String, models: List<String>, selected: String, o
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(selected = selected.isBlank(), onClick = { onSelect("") }, label = { Text("Automatic") })
-        models.forEach { id -> FilterChip(selected = selected == id, onClick = { onSelect(id) }, label = { Text(id) }) }
+        models.forEach { id ->
+            val chipLabel = when (id) {
+                "aidos:chat" -> "Group (aidos:chat)"
+                else -> id.substringAfterLast('/')
+            }
+            FilterChip(selected = selected == id, onClick = { onSelect(id) }, label = { Text(chipLabel) })
+        }
+    }
+    if (selected.isBlank()) {
+        Text(
+            "Automatic resolves to aidos:chat across inference group peers with local fallback.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

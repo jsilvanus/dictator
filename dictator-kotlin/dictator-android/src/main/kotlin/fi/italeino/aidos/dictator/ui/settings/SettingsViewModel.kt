@@ -1,4 +1,4 @@
-﻿package fi.italeino.aidos.dictator.ui.settings
+package fi.italeino.aidos.dictator.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -298,7 +298,7 @@ class SettingsViewModel constructor(
             _state.value = _state.value.copy(
                 engineChecking = false,
                 engineAvailability = availability,
-                engineLlmModels = models.filter { it.kind == "llm" }.map { it.id },
+                engineLlmModels = models.filter { it.kind == "llm" || it.id == "aidos:chat" }.map { it.id },
                 engineSttModels = models.filter { it.kind == "stt" }.map { it.id }
             )
         }

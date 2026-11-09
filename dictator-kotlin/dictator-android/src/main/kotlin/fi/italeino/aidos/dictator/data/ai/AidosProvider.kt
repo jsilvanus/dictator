@@ -10,6 +10,7 @@ import com.dictator.core.data.ai.BaseAiProvider
 import com.dictator.core.data.ai.ModelProvider
 import fi.italeino.aidos.sdk.client.ChatCompletionRequest
 import fi.italeino.aidos.sdk.client.ChatMessage
+import fi.italeino.aidos.sdk.client.EngineApiException
 import fi.italeino.aidos.sdk.client.EngineAvailability
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +101,11 @@ class AidosProvider(
                 }
             }
         } catch (e: Exception) {
-            emit(AiStreamChunk.Error(e.message ?: "Aidos Engine inference failed"))
+            val msg = (e as? EngineApiException)?.error?.userActionableMessage()
+                ?: connection.client.lastError?.userActionableMessage()
+                ?: e.message
+                ?: "Aidos Engine inference failed"
+            emit(AiStreamChunk.Error(msg))
             return@flow
         }
         if (produced) {
