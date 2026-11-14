@@ -5,6 +5,8 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import dev.aidos.tcr.theme.TcrColors
+import dev.aidos.tcr.theme.TcrTheme
 
 private val DarkColorScheme = darkColorScheme(
     primary = Color(0xFF3D7AFF),
@@ -35,22 +37,23 @@ private val LightColorScheme = lightColorScheme(
 )
 
 /**
- * Dictator app theme using Material 3 design.
- * Supports both light and dark modes.
+ * Dictator app theme powered by canonical TCR design tokens (RFC-0106).
  */
 @Composable
 fun DictatorTheme(
     darkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
+    TcrTheme(darkTheme = darkTheme) {
+        val colorScheme = when {
+            darkTheme -> DarkColorScheme
+            else -> LightColorScheme
+        }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = DictatorTypography,
-        content = content
-    )
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = DictatorTypography,
+            content = content
+        )
+    }
 }
