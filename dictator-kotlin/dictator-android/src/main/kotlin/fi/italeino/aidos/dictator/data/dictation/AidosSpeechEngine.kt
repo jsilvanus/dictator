@@ -6,10 +6,8 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
-import android.util.Base64
 import fi.italeino.aidos.dictator.data.AidosEngineConnection
 import fi.italeino.aidos.sdk.client.EngineAvailability
-import fi.italeino.aidos.sdk.client.TranscriptionRequest
 import io.github.aakira.napier.Napier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +32,7 @@ class AidosSpeechEngine(
     private val preferredModel: () -> String? = { null }
 ) : DictationEngine {
     override val kind = DictationEngineKind.AIDOS
+    private val transcriber = AidosTranscriber(connection, preferredModel)
 
     private val main = Handler(Looper.getMainLooper())
     private var scope: CoroutineScope? = null
@@ -60,13 +59,7 @@ class AidosSpeechEngine(
 
             val reason = unavailableReason()
             if (reason != null) { post { listener.onError(reason) }; return@launch }
-            val sttModels = connection.client.capabilities().models.filter { it.kind == "stt" }
-            val preferred = preferredModel()?.takeIf { it.isNotBlank() }
-            val model = if (preferred != null && sttModels.any { it.id == preferred }) {
-                preferred
-            } else {
-                sttModels.firstOrNull()?.id
-            }
+            val model = transcriber.pickModel()
             if (model == null) {
                 post { listener.onError("Aidos Engine has no speech model installed. Add a Whisper model in Aidos Engine.") }
                 return@launch
@@ -89,10 +82,8 @@ class AidosSpeechEngine(
             val queue = Channel<ShortArray>(Channel.UNLIMITED)
             val transcriber = launch {
                 for (pcm in queue) {
-                    val wav = Base64.encodeToString(WavEncoder.encode(pcm, segmenter.sampleRate), Base64.NO_WRAP)
-                    val response = connection.client.transcribe(TranscriptionRequest(file = wav, model = model, language = language.substringBefore('-')))
-                    val text = response?.text?.trim().orEmpty()
-                    if (response == null) post { listener.onError("Aidos Engine could not transcribe that. Is Engine still running?") }
+                    val text = transcriber.transcribe(pcm, segmenter.sampleRate, language, model)
+                    if (text == null) post { listener.onError("Aidos Engine could not transcribe that. Is Engine still running?") }
                     else if (text.isNotEmpty()) post { listener.onFinal(text) }
                 }
             }
