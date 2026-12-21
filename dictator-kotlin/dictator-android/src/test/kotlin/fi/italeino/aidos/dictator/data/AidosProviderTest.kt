@@ -34,13 +34,13 @@ class AidosProviderTest {
         AidosProvider(AidosEngineConnection(client), model)
 
     @Test
-    fun `askInline sends context as system message and picks the first llm`() = runTest {
+    fun `askInline sends context as system message and defaults to the aidos-chat virtual model`() = runTest {
         val client = FakeAidosClient(chat = response("Hei"))
         val answer = provider(client).askInline(AiInlineRequest(prompt = "Translate", context = "Be brief"))
         assertEquals("Hei", answer.content)
         assertEquals(7, (answer.usage?.inputTokens ?: 0) + (answer.usage?.outputTokens ?: 0))
         val sent = client.chatRequests.single()
-        assertEquals("llm-1", sent.model)
+        assertEquals("aidos:chat", sent.model)
         assertEquals(listOf("system", "user"), sent.messages.map { it.role })
     }
 
