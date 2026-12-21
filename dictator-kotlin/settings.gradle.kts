@@ -52,6 +52,20 @@ dependencyResolutionManagement {
             }
             content { includeGroup("fi.italeino.aidos.sdk") }
         }
+        // aidos-tcr (dev.aidos.tcr), published from jsilvanus/aidos-tcr on every merge to main.
+        // Scoped by group; same credentials as the SDK repository above. The version is pinned in
+        // gradle.properties (aidosTcrVersion).
+        maven {
+            name = "AidosTcrGitHubPackages"
+            url = uri("https://maven.pkg.github.com/jsilvanus/aidos-tcr")
+            credentials {
+                username = providers.gradleProperty("gpr.user")
+                    .orElse(providers.environmentVariable("GITHUB_ACTOR")).orNull ?: "token"
+                password = providers.gradleProperty("gpr.key")
+                    .orElse(providers.environmentVariable("GITHUB_TOKEN")).orNull ?: ""
+            }
+            content { includeGroup("dev.aidos.tcr") }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()

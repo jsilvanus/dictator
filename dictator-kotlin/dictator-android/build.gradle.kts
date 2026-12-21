@@ -79,7 +79,7 @@ dependencies {
 
     // Core library dependency (from dictator-core)
     // TCR Unified Component Registry
-    implementation("dev.aidos.tcr:aidos-tcr:0.1.0")
+    implementation("dev.aidos.tcr:aidos-tcr:${providers.gradleProperty("aidosTcrVersion").getOrElse("0.1.0")}")
 
     implementation(project(":dictator-core"))
 
