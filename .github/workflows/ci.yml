@@ -41,6 +41,10 @@ jobs:
 
   dictator-core:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Reads dev.aidos.tcr:aidos-tcr from GitHub Packages (jsilvanus/aidos-tcr).
+      packages: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v4
@@ -49,9 +53,38 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
       # dictator-core is a KMP module with only a jvm() target, so it compiles and
-      # tests without an Android SDK. :dictator-android is not built here yet — it
-      # has never been compiled either, and adding it before it is fixed would put a
-      # permanently red check on main. See docs/AIDOS_SDK_INTEGRATION_PLAN.md (D0).
+      # tests without an Android SDK.
       - name: Build and test dictator-core
         working-directory: dictator-kotlin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
         run: gradle :dictator-core:build --no-daemon
+
+  dictator-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Reads aidos-tcr and the Aidos SDK client from GitHub Packages.
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      # The Android SDK is preinstalled on ubuntu-latest (ANDROID_HOME). The committed
+      # local.properties holds a Windows sdk.dir, which would override that, so the CI
+      # workspace drops it. The repository file itself is left alone.
+      - name: Remove machine-specific local.properties
+        working-directory: dictator-kotlin
+        run: rm -f local.properties
+      # Compiles AidosSpeechEngine, AidosProvider and the rest of the app, and packages a debug APK.
+      - name: Build dictator-android (debug)
+        working-directory: dictator-kotlin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: gradle :dictator-android:assembleDebug --no-daemon
