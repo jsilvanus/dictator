@@ -88,3 +88,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_ACTOR: ${{ github.actor }}
         run: gradle :dictator-android:assembleDebug --no-daemon
+      # Includes AidosEnginePairTest: Dictator's Aidos integration against a fake Engine API v1.
+      - name: Test dictator-android (unit)
+        working-directory: dictator-kotlin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+        run: gradle :dictator-android:testDebugUnitTest --no-daemon
